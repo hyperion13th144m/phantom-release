@@ -35,7 +35,7 @@
 - queen と violet のプロセスプールで渡している関数はモジュールのトップレベルにあり、Windows の起動方式（spawn）でも子プロセスに渡せる
 - テキストファイルの `open()` はすべて `encoding=` を指定している（Windows の既定は cp932 なので重要）
 - 日時は `timezone(timedelta(hours=9))` の固定オフセット。Windows では `TZ` 環境変数が効かず、`ZoneInfo` にも tzdata が要るが、そのどちらも使っていない
-- cendrillon のファイル名のバイト長は「str を cp932 に変換してから数える」ので、NTFS の UTF-16 から読んでも同じ結果になる。WSL 経由でファイル名が化ける問題（production.md に記載）は、むしろ解消する
+- cendrillon のファイル名のバイト長は「str を cp932 に変換してから数える」ので、NTFS の UTF-16 から読んでも同じ結果になる。WSL 経由でファイル名が化ける問題（当時の production.md に記載）は、むしろ解消する
 
 直す必要があるもの:
 
@@ -47,10 +47,10 @@
 | W4 | ログをファイルに書き出すと cp932 で書かれ、cp932 に無い文字で `UnicodeEncodeError` になる | 全サービス | `PYTHONUTF8=1` を起動スクリプトで必ず設定する | 問題なし |
 | W5 | `open(..., "w")` が改行を CRLF に変えるので、Linux で作った JSON とバイト単位で一致しなくなる | json を書く箇所すべて | `newline="\n"` を付ける。ファイルの書き出しを共通関数（`docstore.write_json`）にまとめるときに一緒に直す。panther の「登録済み判定」は JSON を読み込んで比較しているので、ここは影響を受けない | JSON は LF になった。漏れがあった → W12・W13 |
 | W6 | Docker Compose が無いので、11 個のプロセスを起動・停止・再起動する手段が無い | — | §1.3 | launcher で 11 個とも起動・自動再起動・Ctrl+C での停止を確認 |
-| W7 | Docker の `mem_limit` による OOM 保護が無くなる | — | ワーカー数の既定値を抑え、手順書にメモリの目安を書く。新ループに移るとプロセスが減るので、ある程度は自然に解決する | 実測した（windows-native.md §6）。待機中は phantom の 11 プロセスで約 1.1 GB ＋ ES 4.6 GB。全件の取り込み中は合計 18.0 GB まで増え、うち violet が 10.6 GB（R5）。32 GB の機械では落ちなかった。ワーカー数と ES ヒープを絞れば 9.6 GB で、16 GB の機械でも動く見込み |
+| W7 | Docker の `mem_limit` による OOM 保護が無くなる | — | ワーカー数の既定値を抑え、手順書にメモリの目安を書く。新ループに移るとプロセスが減るので、ある程度は自然に解決する | 実測した（windows-native.md の「実機での結果」）。待機中は phantom の 11 プロセスで約 1.1 GB ＋ ES 4.6 GB。全件の取り込み中は合計 18.0 GB まで増え、うち violet が 10.6 GB（R5）。32 GB の機械では落ちなかった。ワーカー数と ES ヒープを絞れば 9.6 GB で、16 GB の機械でも動く見込み |
 | W8 | `requires-python >=3.12` なのに、コードは 3.14 でしか動かない（`os.process_cpu_count`、PEP 649 前提の注釈）。uv が 3.12 を選び、queen・violet・cendrillon が起動しなかった | pyproject・uv.lock | `.python-version`=3.14、`requires-python >=3.14`（Docker はもともと 3.14） | 直した |
 | W9 | Git for Windows の既定（`core.autocrlf=true`）で作業ツリーが CRLF になる | — | `.gitattributes`（`* text=auto eol=lf`） | 直した |
-| W10 | fox を base `/` でビルドすると、nginx の `/fox/` 配下が 404 | windows-native.md | `FOX_BASE_PATH=/fox` を付けてビルドする | 直した（手順書） |
+| W10 | fox を base `/` でビルドすると、nginx の `/fox/` 配下が 404 | windows-native.md | `FOX_BASE_PATH=/fox` を付けてビルドする | 直した（手順書。いまは windows-production.md） |
 | W11 | `FOX_URL` を navi（health の確認先）と joker（リンク先）が別の意味で使う。compose ではコンテナごとに渡せたが、1つの `.env` では衝突する。サービスの既定の URL の `localhost` も、Windows では `::1` に解決されることがある | `.env.windows.sample`・launcher のひな形 | URL はすべて `127.0.0.1` で書き、joker の `FOX_URL` は launcher の設定で joker にだけ渡す | 直した |
 | W12 | `ElementTree.write` にパスを渡すとテキストモードで開くので、Windows では XML が CRLF になる | queen `jpoxml/merge.py`（`all.xml`）、libefiling `charset.py`・`manifest.py` | バイナリで開いて書く / `newline="
 "` | 直した（queen、libefiling 0.3.1） |
@@ -92,7 +92,7 @@ Windows の実機で、上から順に確かめる。それぞれの結果（か
 - 標準出力と標準エラーをサービスごとのログファイルに書き出す（日ごとに切り替え）
 - Ctrl+C で子プロセスをまとめて止める（Windows ではシグナルが届かないので、`CTRL_BREAK_EVENT` と、それでも止まらなければ `terminate()`）
 - Windows にログオンしたとき自動で立ち上がるよう、タスクスケジューラに `phantom-launcher up` を登録する（トリガーは「ログオン時」、「ユーザーがログオンしているときのみ実行する」）。ログオン中だけ動けばよいので、Windows サービス化はしない
-- コンソール画面を出さずに動かすため、タスクスケジューラからは launcher の gui-scripts 版（`.venv\Scripts\phantom-launcherw.exe up`）を起動する。2026-10-19 に実機で、ログオン時の起動と `down` での停止を確認した（設定は [windows-native.md](windows-native.md) §4）
+- コンソール画面を出さずに動かすため、タスクスケジューラからは launcher の gui-scripts 版（`.venv\Scripts\phantom-launcherw.exe up`）を起動する。2026-10-19 に実機で、ログオン時の起動と `down` での停止を確認した（設定は [windows-production.md](windows-production.md) の 7）
 - 定期的な取り込みも、同じタスクスケジューラに `curl.exe -X POST http://localhost:8005/api/runs` を登録する。ログオンしていない時間は実行されないが、それで問題ない
 
 第2段階でプロセスが 6 個に減っても、この起動の仕組みはそのまま使える。
@@ -271,20 +271,20 @@ services/lavenza/src/lavenza/
 
 メモリの目安: navi 0.5〜1 GB（Pillow のワーカーと saxon）、lavenza 常駐 3.5 GB 程度（ruri 0.7 ＋ CLIP 2.7）・ピーク 4.5 GB 程度。今の noir 2g ＋ violet 6g ＋ queen 2g ＋ cendrillon 512m より小さくなる見込み。
 
-Windows 機（32 GB）での割り当ての目安: Elasticsearch ヒープ 4 GB（`-Xms4g -Xmx4g`、プロセスとしては 5 GB 程度）＋ lavenza 4.5 GB ＋ navi 1 GB ＋ mona・skull・fox・joker・nginx で 1.5 GB ＝ **約 12 GB**。Windows 本体と、そのほかの作業の分を引いても十分に余る。WSL の `.wslconfig` でメモリの割り当てを調整する作業（production.md）は不要になる。
+Windows 機（32 GB）での割り当ての目安: Elasticsearch ヒープ 4 GB（`-Xms4g -Xmx4g`、プロセスとしては 5 GB 程度）＋ lavenza 4.5 GB ＋ navi 1 GB ＋ mona・skull・fox・joker・nginx で 1.5 GB ＝ **約 12 GB**。Windows 本体と、そのほかの作業の分を引いても十分に余る。WSL の `.wslconfig` でメモリの割り当てを調整する作業（当時の production.md）は不要になる。
 
 ## 3. 作業の順番
 
 進み具合（2026-10-19）: 1〜3 を実装済み（`scripts/diff-store.py`、W1〜W5、`scripts/launcher`）。
 4 は Windows の実機で §1.2 の 1〜4・6・7 を流し、見つかった W8〜W15 を直した（結果は §1.1 の表と
-[windows-native.md](windows-native.md) §6）。§1.2 の 1〜7 はすべて流した。Linux も libefiling 0.3.1 で作り直した文書ストアと比べ、OCR テキスト以外は一致した。
+[windows-native.md](windows-native.md) の「実機での結果」）。§1.2 の 1〜7 はすべて流した。Linux も libefiling 0.3.1 で作り直した文書ストアと比べ、OCR テキスト以外は一致した。
 OCR だけは Windows 版 tesseract のビルドの違いで Linux と一致しない（W15）。§3 の 4 はこれで完了とする。
 
 §3 の 5（lavenza）は 2026-10-19 に入れた。noir・violet のモデルのコードを `services/lavenza` に移し、noir・violet・cendrillon・joker は
 `LAVENZA_URL` で lavenza を呼ぶ（noir・violet は torch を持たなくなった）。compose・CI（`docker-build-lavenza.yml`）・launcher も切り替えた。
 Windows の実機で、切り替える前と同じ文書ストアができることを確かめた（diff-store で差分なし。文書のベクトルはビット単位で一致、
 画像のベクトルは torch のスレッド数が変わったので末尾のビットだけ違い、コサインは 1.000000）。全件（191 件）の取り込みは
-683 → 639 秒、phantom ＋ ES のピークは 18.0 → 10.3 GB（windows-native.md §6）。
+683 → 639 秒、phantom ＋ ES のピークは 18.0 → 10.3 GB（windows-native.md の「実機での結果」）。
 Linux（Docker、WSL の中）でも、テストデータで切り替える前と同じ文書ストアができた（差は CPU による OCR の揺れ 4 枚だけ）。
 ただし Docker の中から Hugging Face への通信が不安定で、lavenza が最初の依頼でモデルを読むときの更新の確認が数分固まり、
 violet の最初の文書がタイムアウト（300 秒）で fail になった。lavenza が起動したら裏でモデルを読み始めるようにした（`LAVENZA_PRELOAD`）が、
@@ -389,8 +389,13 @@ Docker（WSL の中）での確認は、main にマージして CI が作った 
   （`EsUploader.prepare`）。上限を過ぎても繋がらなければ、今までどおり実行全体を失敗にする
 - 古い目印から読めたときに queen の目印が書かれていなかったので、書くようにした（`hfcache.remember_loaded`）
 
-phantom-release（WSL の本番）は今の構成のまま。新しい構成への切り替えは、リリース（`update-release.yml`）のあとに production.md の「更新」の手順で行う。
+phantom-release（WSL の本番）は今の構成のまま。新しい構成への切り替えは、リリース（`update-release.yml`）のあとに docker-production.md の「更新」の手順で行う（2026-10-19 にユーザーが切り替え、取り込みと検索を確かめた）。
 W1〜W5 は次のように実装した。
+
+2026-10-21 追記: 実機確認は Windows のセッションで 1〜7 を済ませた（結果は windows-native.md）。手順は windows-production.md に移った。
+セットアップの手間を減らすため、`scripts\windows\setup.ps1`（前提ソフト・ES・nginx・学習データ・.env・ビルド・
+Defender・タスク登録を一括で、何度実行してもよい）を足し、ES と nginx も launcher から起動するようにし、
+bash だった fox の型生成を Python（`uv run phantom-fox-types`）に移した。setup.ps1 は実機では未確認。
 
 - W1: `taskservice.paths`（`PHANTOM_HOME`、未指定なら Windows は `%LOCALAPPDATA%\phantom`、Linux は従来の `/var/lib`）。panther の `ES_MAPPING_DIR` は queen の XSL と同じくリポジトリの `infra/es` を自動で探す
 - W2: `uv run --env-file` と phantom-launcher の `env_file`。`.env.windows.sample` を追加

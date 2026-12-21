@@ -1,0 +1,35 @@
+# 電子データを SMB 共有（UNC）から読むための override
+#
+# Docker Desktop（Windows）では、ネットワークドライブや \\server\share を
+# bind mount できない。そこで共有を VM の中から CIFS で直接マウントする。
+#
+#   copy .env.cifs.sample .env.cifs
+#   scripts\windows\phantom-docker.cmd up    （.env.cifs があればこのファイルも重ねる）
+#
+# 手順は docs/windows-docker-desktop-production.md を参照。
+#
+# サービスの volumes はコンテナ側のパスで突き合わされるので、
+# /src-dir と /html-src-dir だけがここのボリュームに置き換わる。
+
+services:
+  navi:
+    volumes:
+      - src-dir:/src-dir:ro
+      - html-src-dir:/html-src-dir:ro
+
+# マウントの設定はボリュームを作ったときに固定される。.env.cifs を変えたら
+#   docker compose ... down && docker volume rm phantom_src-dir phantom_html-src-dir
+# で作り直す
+volumes:
+  src-dir:
+    driver: local
+    driver_opts:
+      type: cifs
+      device: ${PHANTOM_SRC_SMB:?PHANTOM_SRC_SMB を .env.cifs に書く}
+      o: addr=${SMB_HOST:?SMB_HOST を .env.cifs に書く},username=${SMB_USER},password=${SMB_PASSWORD},vers=${SMB_VERS:-3.0},ro,uid=1000,gid=1000,file_mode=0444,dir_mode=0555
+  html-src-dir:
+    driver: local
+    driver_opts:
+      type: cifs
+      device: ${PHANTOM_HTML_SRC_SMB:-${PHANTOM_SRC_SMB}}
+      o: addr=${SMB_HOST},username=${SMB_USER},password=${SMB_PASSWORD},vers=${SMB_VERS:-3.0},ro,uid=1000,gid=1000,file_mode=0444,dir_mode=0555

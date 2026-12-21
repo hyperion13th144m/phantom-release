@@ -76,7 +76,7 @@ services:
 
   fox:
     container_name: fox
-    image: ghcr.io/hyperion13th144m/phantom-fox@sha256:dbc0bcd4a6e494c34a0e9fca0ef91dbc527941c32afd6f95c25fbceb64148f34
+    image: ghcr.io/hyperion13th144m/phantom-fox@sha256:d3452c444eb4f6d5c3021a84cfe7b49f58300d54641c07e8f201e691c5608775
     restart: unless-stopped
     environment:
       LANG: ja_JP.UTF-8
@@ -99,7 +99,7 @@ services:
 
   joker:
     container_name: joker
-    image: ghcr.io/hyperion13th144m/phantom-joker@sha256:9ce7a81eaa9481ef92215e64a8c813547f33a12458b344fe6900b58348c1fe34
+    image: ghcr.io/hyperion13th144m/phantom-joker@sha256:5345585bf537b41cda4f38669451cbd02b27ec4d1b0e98b41c97ed9ed86d647c
     restart: unless-stopped
     environment:
       LANG: ja_JP.UTF-8
@@ -162,7 +162,7 @@ services:
   # ---- 取り込みの管理（navi）---------------------------------------------
   navi:
     container_name: navi
-    image: ghcr.io/hyperion13th144m/phantom-navi@sha256:c2aadd0ceeac1a859987071cbff8f77fc2e9530dae9ef0e59a7a0514842dd8f5
+    image: ghcr.io/hyperion13th144m/phantom-navi@sha256:74590c5a9b196e1839bb1653026777f3772daa32cae855e403d067466af861b8
     restart: unless-stopped
     environment:
       LANG: ja_JP.UTF-8

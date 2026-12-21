@@ -1,0 +1,13 @@
+# 改行は LF に固定する。Windows で clone しても（Git for Windows の既定 core.autocrlf=true でも）
+# 作業ツリーが CRLF にならないようにするため。テストの fixture・XSL・sh を Linux と同じバイトで扱う
+* text=auto eol=lf
+# cmd.exe は LF だけの行で goto やラベルを読み違えることがあるので、バッチファイルだけは CRLF
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+*.png binary
+*.ico binary
+*.jpg binary
+*.tif binary
+*.webp binary
+*.zip binary

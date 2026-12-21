@@ -1,118 +1,16 @@
-# Windows ネイティブで動かす（Docker・WSL なし）
+# Windows ネイティブの動作確認
 
-2026-10-18〜19 に Windows 実機（下の想定機）で「動作確認の手順」の 1〜7 を流した。
-結果は §6、つまずいた点は [設計書](python-new-loop-design.md) §1.1 に反映した。
-OCR だけは Linux と完全には一致しない（Windows 版 tesseract のビルドの違い。§6 の 4）。
-§6 の前半は、取り込みが複数のサービス（crow・queen・noir・violet・panther・cendrillon）に分かれていたころの結果。
+Windows で Docker・WSL を使わずに phantom を動かせるかを、2026-10-18〜19 に実機（i5-9400F・メモリ 32 GB・Windows 11）で
+確かめた記録。セットアップの手順は [本番環境のセットアップ（Windows ネイティブ）](windows-production.md) に移した。
+つまずいた点は [設計書](python-new-loop-design.md) §1.1 に反映した。
+
+「実機での結果」の前半は、取り込みが複数のサービス（crow・queen・noir・violet・panther・cendrillon）に分かれていたころの結果。
 いまは取り込みは navi、モデルは queen（以前の lavenza）が受け持つ（設計書 §3 の 10）。
+OCR だけは Linux と完全には一致しない（Windows 版 tesseract のビルドの違い。「実機での結果」の 4）。
 
-基本の運用は Linux + Docker（[production.md](production.md)）。こちらは Windows で
-Docker Desktop + WSL2 を使わずに、Python と Node を直接動かす方法。
-Elasticsearch と nginx は自分でインストールして起動する。
+元データはネットワークドライブ上（UNC パスで指定）の約 700 件（2026-10 時点）で、ホワイトリストを通って取り込まれるのは約 190 件。
 
-## 前提
-
-| 項目 | 内容 |
-| --- | --- |
-| 想定機 | Intel Core i5-9400F（6コア6スレッド）、メモリ 32 GB |
-| 元データ | ネットワークドライブ上（UNC パスで指定）、約 700 件（2026-10 時点）。ホワイトリストを通って取り込まれるのは約 190 件 |
-| 動かし方 | Windows にログオンしている間だけ（タスクスケジューラの「ログオン時」で起動） |
-
-## 1. インストールするもの
-
-| もの | 入手先・注意 |
-| --- | --- |
-| uv | `winget install astral-sh.uv`。Python は **3.14**（リポジトリの `.python-version`）。uv が自動で選ぶ |
-| Node.js（LTS） | `winget install OpenJS.NodeJS.LTS` |
-| tesseract | UB Mannheim 版（5.5.0 で確認）。インストール時に「Additional language data」で **Japanese** を選ぶ。PATH には入らないので、`.env` の `TESSERACT_CMD` で場所を指定する。学習データは §3 の手順で Linux と同じものに差し替える |
-| Elasticsearch 9.x | zip 版を展開し、`bin\elasticsearch-plugin install analysis-icu` と `analysis-kuromoji` を入れる。ヒープは `config\jvm.options.d\heap.options` に `-Xms4g` / `-Xmx4g`。`config\elasticsearch.yml` は下記 |
-| nginx | Windows 版（zip）。設定は `infra\nginx\nginx.windows.conf` を `<nginx>\conf\nginx.conf` にコピーする（上流をサービス名ではなく `127.0.0.1:<port>` で書いたもの） |
-
-`elasticsearch.yml` には、Linux の compose と同じ設定を書く。何も書かずに起動すると、ES 9 は
-HTTPS と自動生成のパスワードを有効にするため、`http://127.0.0.1:9200` からつながらない。
-
-```yaml
-discovery.type: single-node
-xpack.security.enabled: false
-network.host: 127.0.0.1      # 自分の機械からだけ
-```
-
-## 2. Windows の設定
-
-- **Windows Defender のスキャン対象から、文書ストア（`DST_DIR`）を外す。** 小さいファイルを大量に書くので、
-  外さないと遅くなり、rename・削除がスキャン中のロックで失敗することもある（§6 の 5 に前後の値）
-- **長いパスを有効にする**（HTML のファイル名は全角で 80〜100 文字ある）。管理者の PowerShell で:
-
-  ```powershell
-  New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force
-  ```
-
-- **WSL や Docker Desktop で phantom（compose）を動かしているなら止める。** 8080 などのポートを取り合い、
-  nginx が `bind() ... failed (10013)` で起動しない（`wsl --terminate <ディストリビューション>`）
-
-## 3. セットアップ
-
-```powershell
-git clone https://github.com/hyperion13th144m/phantom.git
-cd phantom
-uv sync --all-packages
-cd services\fox;   npm ci; $env:FOX_BASE_PATH='/fox'; npm run build; Remove-Item Env:FOX_BASE_PATH; cd ..\..
-cd services\joker; npm ci; npm run build; cd ..\..
-
-copy .env.windows.sample .env                                    # 中身を自分の環境に合わせる
-copy scripts\launcher\phantom-launcher.sample.toml phantom-launcher.toml
-```
-
-- **fox は `FOX_BASE_PATH=/fox` を付けてビルドする。** nginx が `/fox/` を fox に渡すので、付けないと
-  fox のページがすべて 404 になる（Docker のイメージはビルド引数で同じ値を渡している）
-- fox は事前に型定義の生成が要る（[development.md](development.md) の「fox の型定義を生成する」）。
-  生成スクリプトは bash なので、Linux 側で生成したものをコピーするか、Git Bash で実行する
-- 改行はリポジトリの `.gitattributes` で LF に固定してある。Git for Windows の既定（`core.autocrlf=true`）でも
-  作業ツリーは LF になる
-
-**OCR の学習データを Linux と同じにする。** UB Mannheim のインストーラーが入れる `jpn.traineddata`（約 14 MB）は、
-Linux のイメージ（Debian の `tesseract-ocr-jpn 1:4.1.0-2` = tessdata_fast 4.1.0、約 2.4 MB）と別物で、
-OCR の結果がかなり変わる。navi のイメージから取り出して置き、`.env` の `TESSDATA_PREFIX` で指す。
-Docker が使える機械（WSL の中など）で:
-
-```bash
-docker run --rm -v "$PWD/tessdata:/out" --entrypoint sh ghcr.io/hyperion13th144m/phantom-navi:main \
-  -c 'cp /usr/share/tesseract-ocr/5/tessdata/{jpn,eng,osd}.traineddata /out/'
-```
-
-sha256 は jpn `1f5de923…b91b4d`、eng `7d4322bd…7170b2`（2026-10-19 の `:main`）。
-
-## 4. 起動・停止
-
-```powershell
-uv run phantom-launcher up --console     # Ctrl+C で全部止まる
-uv run phantom-launcher status           # 別のコンソールから
-uv run phantom-launcher down
-```
-
-ログは `var\log\launcher\<サービス>-YYYYMMDD.log`。
-
-プロセスは 6 個（queen・mona・skull・navi・fox・joker）。
-取り込みが複数のサービスに分かれていたころの `.env`・`phantom-launcher.toml` を使っている場合は、
-`phantom-launcher.toml` をひな形からコピーし直し、`.env` の `LAVENZA_URL` / `LAVENZA_HOST` を
-`QUEEN_URL=http://127.0.0.1:8001` / `QUEEN_HOST=127.0.0.1` に置き換える（消えたサービスの項目は残っていても害は無い）。
-
-ログオン時に自動で起動するには、タスクスケジューラに次のタスクを作る
-（詳しくは [phantom-launcher の README](../scripts/launcher/README.md)）。
-
-- 全般: 「ユーザーがログオンしているときのみ実行する」（「最上位の特権で実行する」は不要）
-- トリガー: ログオン時（自分のアカウント）
-- 操作: プログラム `<リポジトリ>\.venv\Scripts\phantom-launcherw.exe`、引数 `up`、開始 `<リポジトリ>`。
-  開始は引用符を付けずに書く。空だと `phantom-launcher.toml` と `.env` が見つからない
-- 設定: 「タスクを停止するまでの時間」をオフにする（既定の 3 日のままだと launcher ごと止められる）
-
-`phantom-launcherw.exe` は Python の gui-scripts なのでコンソール画面は出ない。Elasticsearch と nginx は
-このタスクでは起動しないので、自動で起動したいなら別のタスクにする。
-2026-10-19 に（取り込みが分かれていたころの 11 サービスで）、ログオン時の起動（全サービス running）と、その状態からの `down`（約 20 秒で停止）を確認した。
-
-定期的に取り込むときも、同じくタスクスケジューラから navi の API を叩く（`curl.exe -X POST http://127.0.0.1:8005/api/runs`）。
-
-## 5. 動作確認の手順
+## 動作確認の手順
 
 上から順に実機で確かめ、結果（かかった時間・エラー）を記録する。
 
@@ -126,12 +24,12 @@ uv run phantom-launcher down
    ```
 
    JSON（ベクトル以外）と OCR テキストは一致するはず。ベクトルはコサイン 0.999 以上を一致とみなす。
-   比べる2つは、libefiling の版と `NOIR_EMBEDDING_MAX_SEQ_LENGTH` をそろえて作ること（§6 の 4）
+   比べる2つは、libefiling の版と `NOIR_EMBEDDING_MAX_SEQ_LENGTH` をそろえて作ること（下の「実機での結果」の 4）
 5. **性能**: 実データ 25 文書の取り込みにかかった時間を測る。Defender の除外の前後で測る
 6. **長いパス・HTML**: 元データの最長パスを測る。HTML を取り込み、ファイル名のバイト長の判定（169 / 71）が通るか
 7. **ネットワークドライブ**: 元データを全件スキャンして XML のハッシュを計算する時間（処理済みの再実行にかかる時間の目安）
 
-## 6. 実機での結果（2026-10-18〜19、i5-9400F・Windows 11）
+## 実機での結果（2026-10-18〜19、i5-9400F・Windows 11）
 
 テストデータは XML 25 文書（アーカイブと対の XML）＋ HTML 3 文書。比較の相手は、同じ入力から
 Linux（Docker）で作った文書ストア。最初は手元にあった古いもの（libefiling 0.3.0、`NOIR_EMBEDDING_MAX_SEQ_LENGTH=0`）と比べ、
@@ -141,7 +39,7 @@ Linux（Docker）で作った文書ストア。最初は手元にあった古い
 | --- | --- | --- | --- |
 | 1 | 通った | `uv lock` 2 秒、`uv sync --all-packages` 119 秒 | `requires-python >=3.12` のせいで uv が 3.12 を選び、queen・violet（`os.process_cpu_count`）と cendrillon（PEP 649 前提の注釈）が起動しなかった → `.python-version`=3.14、`requires-python >=3.14`。clone した作業ツリーが CRLF になっていた → `.gitattributes` |
 | 2 | 全部通った（Python 12 パッケージ・fox・joker） | Python 合計 約 95 秒、vitest 各 5 秒 | なし（violet の CLIP を落とすテスト 1 件は Linux と同じく skip） |
-| 3 | 通った。fail 0、ES に documents 28・images 149。joker の keyword・hybrid・画像セマンティック検索、fox の表示、nginx 経由の navi・skull | 1 回目 511 秒（モデルのダウンロード込み）、2 回目 184 秒 | fox が 404 → `FOX_BASE_PATH=/fox` でビルド。`FOX_URL` が navi と joker で意味が違う → joker にだけ launcher の設定で渡す。nginx の Windows 用の設定が無かった → `nginx.windows.conf`。ES 9 が HTTPS とパスワードを自動で有効にする → `elasticsearch.yml`（§1） |
+| 3 | 通った。fail 0、ES に documents 28・images 149。joker の keyword・hybrid・画像セマンティック検索、fox の表示、nginx 経由の navi・skull | 1 回目 511 秒（モデルのダウンロード込み）、2 回目 184 秒 | fox が 404 → `FOX_BASE_PATH=/fox` でビルド。`FOX_URL` が navi と joker で意味が違う → joker にだけ launcher の設定で渡す。nginx の Windows 用の設定が無かった → `nginx.windows.conf`。ES 9 が HTTPS とパスワードを自動で有効にする → `elasticsearch.yml`（[windows-production.md](windows-production.md) の 3） |
 | 4 | 下記 | diff-store 15 秒 | libefiling と queen が XML と manifest を CRLF で書いていた。libefiling が manifest の並びを glob の順のままにしていた → queen を直し、libefiling は 0.3.1 で直した |
 | 5 | 下記。25 文書の規模では、Defender の除外の前と後でほぼ変わらない | | 起動し直した直後の noir は、torch とモデルの読み込みに約 1 分かかることがある（`uv sync` の直後など、ディスクのキャッシュが冷えているとき）。埋め込みそのものは 25 文書で約 18 秒 |
 | 6 | 通った | | 元データの最長パス 119 文字、HTML の元データ 210 文字（ファイル名 cp932 で 176 バイト）、文書ストア 160 文字。いずれも 260 文字未満。cendrillon の取り込みはテストデータの HTML 3 件で成功 |
@@ -244,14 +142,3 @@ lavenza は起動したら裏でモデルを読む（`LAVENZA_PRELOAD`。この�
 （文書 4・OCR 4・画像変換 4・torch は既定）で **497 秒**（取り込みが分かれていたころは 639 秒）、fail 0。出力は分かれていたころと同じ
 （diff-store で 194 文書とも差分なし）。テストデータ（28 文書）は約 100 秒。並列度の組み合わせごとの時間は
 [設計書](python-new-loop-design.md) §3 の 9。
-
-## 既知の制限
-
-- `npm start`（fox・joker）は POSIX シェルの書き方なので Windows では動かない。launcher は `node dist/server/entry.mjs` を直接起動する
-- launcher をコンソール無し（`phantom-launcherw`）で動かしているときは、子プロセスに停止の合図を送れないので、
-  `down` は各サービスを `taskkill /T /F` で止める。タスクの状態は taskservice が JSON で保存しているので、
-  止めたタスクは次回やり直せばよい
-- Docker の `mem_limit` に相当する保護は無い。実測のメモリは §6 の「メモリ（W7）」、目安は [設計書](python-new-loop-design.md) §2.9
-- Windows では huggingface_hub がシンボリックリンクを使えず、モデルのキャッシュがファイルの複製になる（警告が出るだけで動作には影響しない）
-- 文書ストアと manifest を Linux とバイト単位でそろえるには、libefiling 0.3.1 以上が要る（navi の依存は `>=0.3.1`）
-- OCR テキストは Linux と少し違う（上の §6 の 4）

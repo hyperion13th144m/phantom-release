@@ -1,9 +1,11 @@
-# 本番環境のセットアップ
+# 本番環境のセットアップ（Linux + Docker）
 
 `docker-compose.yml` 一式で、取り込み・検索・閲覧・メタ情報管理と
 Elasticsearch をまとめて動かす。ホストに出るのは nginx の1ポートだけで、
 サービス間の通信は `phantom-network` の中で完結する。
 
+Windows の Docker Desktop で動かす場合は [本番環境のセットアップ（Windows + Docker Desktop）](windows-docker-desktop-production.md)、
+Windows で Docker・WSL を使わずに動かす場合は [本番環境のセットアップ（Windows ネイティブ）](windows-production.md)、
 開発環境については [開発環境の用意](development.md) を参照。
 
 ## 前提
@@ -12,7 +14,7 @@ Elasticsearch をまとめて動かす。ホストに出るのは nginx の1ポ�
 | --- | --- |
 | Docker Engine + Compose v2 | 最新 |
 | メモリ | **16 GB 推奨**（最低 8 GB）。下の「メモリの見積もり」を参照 |
-| OS | Linux。Windows の場合は「[Windows の場合](#windows-の場合)」を参照 |
+| OS | Linux（WSL2 の中の Linux でもよい）。Windows で直接動かす場合は [windows-production.md](windows-production.md) |
 | ディスク | 文書ストア（文書1件あたり数百 KB〜数 MB）+ ES インデックス + モデルキャッシュ数 GB |
 
 ### メモリの見積もり
@@ -52,13 +54,6 @@ Elasticsearch のためにホスト側の設定を1つ入れる（Linux ホス�
 sudo sysctl -w vm.max_map_count=262144
 echo 'vm.max_map_count=262144' | sudo tee /etc/sysctl.d/99-phantom.conf
 ```
-
-## Windows の場合
-
-Windows では Docker・WSL を使わずに直接動かす。手順は [Windows ネイティブで動かす](windows-native.md) を参照
-（Elasticsearch と nginx を Windows 版で入れ、phantom のサービスは phantom-launcher で起動する）。
-以前は Docker Desktop + WSL2 で動かす手順をここに書いていたが、メモリの割り当て（`.wslconfig`）・
-WSL の中の Docker から Hugging Face への通信・ファイルの置き場所で手間がかかるので、Windows ネイティブに置き換えた。
 
 ## 1. ファイルを配置する
 

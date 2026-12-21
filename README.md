@@ -73,8 +73,10 @@ docs/                手順書（下記）
 | ドキュメント | 内容 |
 | --- | --- |
 | [開発環境の用意](docs/development.md) | 必要なもの、`uv sync`、環境変数、各サービスの起動、テスト |
-| [本番環境のセットアップ](docs/production.md) | docker compose での構築、nginx のルーティング、更新とバックアップ |
-| [Windows ネイティブで動かす](docs/windows-native.md) | Docker・WSL を使わずに Windows で動かす手順と、実機での結果 |
+| [本番環境のセットアップ（Linux + Docker）](docs/docker-production.md) | docker compose での構築、nginx のルーティング、更新とバックアップ |
+| [本番環境のセットアップ（Windows + Docker Desktop）](docs/windows-docker-desktop-production.md) | Docker Desktop で compose 一式を動かす。メモリ・SMB 共有・LAN 公開・ライセンスの注意 |
+| [本番環境のセットアップ（Windows ネイティブ）](docs/windows-production.md) | Docker・WSL を使わずに Windows で動かす。必要なソフトのインストールから設定・自動起動・更新まで |
+| [Windows ネイティブの動作確認](docs/windows-native.md) | Windows の実機で確かめた結果（時間・メモリ・Linux との出力の比較） |
 | [運用方法](docs/operations.md) | navi での取り込み、skull でのメタ情報管理と同期 |
 | [検索の使い方](docs/search.md) | joker の簡易検索・詳細検索・画像検索・書誌検索 |
 

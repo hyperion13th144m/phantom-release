@@ -1,7 +1,7 @@
 # 開発環境の用意
 
 ローカルで phantom 一式（取り込み navi・モデルサーバー queen・メタ情報 skull・フロント3サービス）を
-動かすまでの手順。本番構築は [本番環境のセットアップ](production.md) を参照。
+動かすまでの手順。本番構築は [Linux + Docker](docker-production.md)、[Windows + Docker Desktop](windows-docker-desktop-production.md)、[Windows ネイティブ](windows-production.md) のどれかを参照。
 
 ## 必要なもの
 
@@ -81,7 +81,7 @@ set -a; source .env; set +a
 uv run --env-file .env navi
 ```
 
-全サービスをまとめて起動・停止したいときは [phantom-launcher](../scripts/launcher/README.md) を使う
+全サービスをまとめて起動・停止したいときは [phantom-launcher](https://github.com/hyperion13th144m/phantom/blob/main/scripts/launcher/README.md) を使う
 （`.env` を読み、落ちたサービスを起動し直し、ログをファイルに残す）。
 
 ```bash
@@ -138,10 +138,12 @@ fox は文書 JSON の型定義・型ガードを `libs/jpo-schema` の XSL か�
 **fox を動かす前に一度実行する。** XSL を更新したときも実行し直す。
 
 ```bash
-./scripts/build-json-schema.sh   # XSL → JSON Schema  (var/generated/json-schema)
-./scripts/build-ts-schema.sh     # JSON Schema → .ts / .guard.ts (var/generated/typescript)
-./scripts/copy-ts-schema.sh      # fox の src/interfaces/generated へコピー
+uv run phantom-fox-types   # XSL → JSON Schema → .ts / .guard.ts → fox の src/interfaces/generated
 ```
+
+中身は `libs/python/jpo_schema/src/jpo_schema/build.py`（Python と Node だけで動くので Windows でも同じ）。
+段階ごとに実行するなら `uv run phantom-fox-types json-schema`（`typescript` / `copy`）。
+`scripts/build-json-schema.sh` などの sh は、これを呼ぶだけの互換用に残してある。
 
 ## 5. サービスを起動する
 
@@ -232,7 +234,7 @@ uvx ruff format libs services
 - **取り込みの書誌・画像・HTML の段が全件失敗になる** — navi はモデルを持たず、
   エンベディングを queen に頼む。queen が起動していて `QUEEN_URL` が正しいこと、
   そして queen が navi と同じ `DST_DIR` を見ていることを確認する（画像は本体ではなく在り処を送る）。
-- **fox の型エラー** — `scripts/copy-ts-schema.sh` まで実行して
+- **fox の型エラー** — `uv run phantom-fox-types` を実行して
   `services/fox/src/interfaces/generated/` を作る。
 - **取り込みを途中の段から流し直したい** — 各段は出力 JSON の有無で
   処理済みを判定する。作り直したい文書の

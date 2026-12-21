@@ -1,0 +1,40 @@
+# Docker Desktop（Windows）で動かすための override
+#
+# scripts\windows\phantom-docker.cmd が docker-compose.yml と重ねて使う。
+# 手順は docs/windows-docker-desktop-production.md を参照。
+#
+# 文書ストアは Windows のフォルダを bind mount せず、名前付きボリュームに置く。
+# Windows のフォルダは VM の境界を越えるので、navi が大量のファイルを書くと遅い。
+
+# ZIP を展開したフォルダ名（phantom-main など）でボリューム名が変わらないよう固定する
+name: phantom
+
+services:
+  # 名前付きボリュームは最初 root の持ち物なので、uid=1000 で動く navi が書けるようにする
+  data-init:
+    image: ghcr.io/hyperion13th144m/phantom-navi@sha256:74590c5a9b196e1839bb1653026777f3772daa32cae855e403d067466af861b8
+    user: "0:0"
+    entrypoint: ["chown", "1000:1000", "/data-dir"]
+    restart: "no"
+    volumes:
+      - phantom-data:/data-dir
+    networks:
+      - phantom-network
+
+  queen:
+    volumes:
+      - phantom-data:/data-dir:ro
+
+  mona:
+    volumes:
+      - phantom-data:/data-dir:ro
+
+  navi:
+    volumes:
+      - phantom-data:/data-dir
+    depends_on:
+      data-init:
+        condition: service_completed_successfully
+
+volumes:
+  phantom-data:
