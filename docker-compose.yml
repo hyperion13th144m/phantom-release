@@ -133,7 +133,7 @@ services:
 
   skull:
     container_name: skull
-    image: ghcr.io/hyperion13th144m/phantom-skull@sha256:8e2f82a3777023ad56db2a644a376add0e5f3bfe1209b0cc7816096d0f13d0fd
+    image: ghcr.io/hyperion13th144m/phantom-skull@sha256:2cff3f81ad875efcdfa0bfacda64dfabbe76a29d3ed1b5c0a5d878b0e41f0d9c
     restart: unless-stopped
     environment:
       LANG: ja_JP.UTF-8
