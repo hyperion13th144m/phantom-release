@@ -1,3 +1,15 @@
+## v2.2.3 - 2026-12-21
+
+- phantom-mona:    ghcr.io/hyperion13th144m/phantom-mona@sha256:c9e235b4bfe816445b9de37c6de2fda22f8de311c3e515bac0e41531ac6b02d5
+- phantom-queen:   ghcr.io/hyperion13th144m/phantom-queen@sha256:a0bf129347db02ec5701383c46efdf40ec24902a2c399562c56cbf4f7091345b
+- phantom-navi:    ghcr.io/hyperion13th144m/phantom-navi@sha256:74590c5a9b196e1839bb1653026777f3772daa32cae855e403d067466af861b8
+- phantom-skull:   ghcr.io/hyperion13th144m/phantom-skull@sha256:2cff3f81ad875efcdfa0bfacda64dfabbe76a29d3ed1b5c0a5d878b0e41f0d9c
+- phantom-fox:     ghcr.io/hyperion13th144m/phantom-fox@sha256:d3452c444eb4f6d5c3021a84cfe7b49f58300d54641c07e8f201e691c5608775
+- phantom-joker:   ghcr.io/hyperion13th144m/phantom-joker@sha256:2aa77cacde29cb0b2bab3879ebac8ac931e35f07c51d9b5afc3a57b47cf6c377
+- phantom-elasticsearch: ghcr.io/hyperion13th144m/phantom-elasticsearch@sha256:a0945987e7d8a02ca8cdc765b3f8a4c4315617ee730525bf5ade1050c4055df6
+
+ダイジェスト固定により同一の環境を再現できます。
+
 ## v2.2.2 - 2026-12-21
 
 - phantom-mona:    ghcr.io/hyperion13th144m/phantom-mona@sha256:c9e235b4bfe816445b9de37c6de2fda22f8de311c3e515bac0e41531ac6b02d5

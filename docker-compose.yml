@@ -99,7 +99,7 @@ services:
 
   joker:
     container_name: joker
-    image: ghcr.io/hyperion13th144m/phantom-joker@sha256:5345585bf537b41cda4f38669451cbd02b27ec4d1b0e98b41c97ed9ed86d647c
+    image: ghcr.io/hyperion13th144m/phantom-joker@sha256:2aa77cacde29cb0b2bab3879ebac8ac931e35f07c51d9b5afc3a57b47cf6c377
     restart: unless-stopped
     environment:
       LANG: ja_JP.UTF-8
