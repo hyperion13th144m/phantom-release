@@ -76,7 +76,7 @@ services:
 
   fox:
     container_name: fox
-    image: ghcr.io/hyperion13th144m/phantom-fox@sha256:d3452c444eb4f6d5c3021a84cfe7b49f58300d54641c07e8f201e691c5608775
+    image: ghcr.io/hyperion13th144m/phantom-fox@sha256:0580c42077ee1bad09ae51fd8b90c93396dbe1094396bd232bd02649ed085095
     restart: unless-stopped
     environment:
       LANG: ja_JP.UTF-8
@@ -85,6 +85,12 @@ services:
       FOX_HOST: 0.0.0.0
       FOX_PORT: 4321
       MONA_URL: http://mona:8002
+      # 詳細画面の管理情報（内部・外部整理番号、担当者、タグ）を文書インデックスから読む
+      ES_URL: http://es:9200
+      ES_USER: ${ES_USER:-elastic}
+      ES_PASSWORD: ${ES_PASSWORD:-}
+      ES_API_KEY: ${ES_API_KEY:-}
+      ES_DOC_INDEX: ${ES_DOC_INDEX:-documents}
       FOX_CONFIG_PATH: /var/config/fox.config
       LOG_DIR_FOX: /var/log/fox
     mem_limit: ${FOX_MEM_LIMIT:-512m}
